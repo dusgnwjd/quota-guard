@@ -1,0 +1,17 @@
+# Personal runtime config (contains email address) and encrypted secrets/state
+config.json
+state/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

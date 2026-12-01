@@ -1,0 +1,38 @@
+{
+  "enabled": true,
+  "remaining_threshold_percent": 10.0,
+  "resume_buffer_seconds": 60,
+  "dialog_cooldown_seconds": 30,
+  "agy_quota_max_age_seconds": 900,
+  "claude_quota_max_age_seconds": 900,
+  "codex": {
+    "enabled": true,
+    "resume_prompt": "5시간 사용량 한도가 리셋되었습니다. 직전에 중단한 작업을 이어서 진행하세요.",
+    "continue_prompt": "사용자 승인 완료: 5시간 한도 경고 이후에도 직전에 중단한 작업을 계속 진행하세요."
+  },
+  "antigravity": {
+    "enabled": true,
+    "resume_prompt": "5시간 사용량 한도가 리셋되었습니다. 직전에 중단한 작업을 이어서 진행하세요.",
+    "continue_prompt": "사용자 승인 완료: 5시간 한도 경고 이후에도 직전에 중단한 작업을 계속 진행하세요.",
+    "resume_extra_args": []
+  },
+  "claude": {
+    "enabled": true,
+    "resume_prompt": "5시간 사용량 한도가 리셋되었습니다. 직전에 중단한 작업을 이어서 진행하세요.",
+    "continue_prompt": "사용자 승인 완료: 5시간 한도 경고 이후에도 직전에 중단한 작업을 계속 진행하세요.",
+    "resume_extra_args": []
+  },
+  "notifications": {
+    "chatgpt_gmail_trigger": {
+      "enabled": false,
+      "gmail_address": "your.email@gmail.com",
+      "recipient_address": "your.email@gmail.com",
+      "subject_tag": "[QuotaGuard]",
+      "notify_codex": true,
+      "notify_antigravity": true,
+      "notify_claude": true,
+      "enable_imap_reply": true,
+      "imap_poll_interval_seconds": 15
+    }
+  }
+}

@@ -187,6 +187,45 @@ def handle_hook(payload: Dict[str, Any]) -> Dict[str, Any]:
             ),
         }
 
+    if event_name == "Stop":
+        if is_approved("claude", reset_key):
+            return {}
+
+        if os.environ.get("QUOTA_GUARD_NO_DIALOG") != "1":
+            spawn_approval_dialog(
+                tool="claude",
+                session_id=session_id,
+                remaining_percent=remaining,
+                used_percent=used,
+                resets_at=resets_at,
+                cwd=cwd,
+                weekly_used_percent=weekly_used,
+                project_name=project_name,
+            )
+            spawn_mobile_notification(
+                tool="claude",
+                session_id=session_id,
+                remaining_percent=remaining,
+                used_percent=used,
+                resets_at=resets_at,
+                cwd=cwd,
+                weekly_used_percent=weekly_used,
+                project_name=project_name,
+                reset_key=reset_key,
+            )
+
+        log_event(
+            "claude_hook.log",
+            f"Notified Claude Code on Stop project={project_name} session={session_id} remaining={remaining:.1f}% resets_at={resets_at}",
+        )
+        return {
+            "systemMessage": (
+                f"⏸ [{project_name}] Claude Code 5시간 한도 잔여 {remaining:.1f}% (사용 {used:.1f}%{weekly_str}) | "
+                f"리셋 예정: {reset_hm} (약 {eta_str} 후).\n"
+                f"승인 창 또는 모바일 Gmail 답장으로 [리셋 후 재개] / [지금 계속]을 선택하세요."
+            )
+        }
+
     return {}
 
 

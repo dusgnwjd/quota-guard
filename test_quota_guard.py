@@ -173,16 +173,19 @@ class QuotaGuardTests(unittest.TestCase):
         self.assertNotIn("decision", out_app)
         self.assertIn("해제", out_app.get("systemMessage", ""))
 
-        # 5. Same window now passes PostToolUse
+        # 5. Same window now passes PostToolUse even with +/-1s backend resets_at jitter
+        f_jitter = self._write_codex_rollout(
+            used_pct=96.0, resets_at=future_reset - 1, name="rollout-jitter.jsonl"
+        )
         res_pass = run_script(
             "codex_hook.py",
             {
                 "hook_event_name": "PostToolUse",
                 "session_id": "sess-1",
-                "transcript_path": str(f_low),
+                "transcript_path": str(f_jitter),
                 "cwd": str(self.tmp_dir),
             },
-            extra_env={"QUOTA_GUARD_CODEX_FILE": str(f_low)},
+            extra_env={"QUOTA_GUARD_CODEX_FILE": str(f_jitter)},
         )
         self.assertEqual(json.loads(res_pass.stdout), {})
 

@@ -78,7 +78,7 @@ def install_codex(home: Path, python_exe: str) -> Path:
     hooks = data.setdefault("hooks", {})
     cmd = _py_cmd(python_exe, "codex_hook.py")
 
-    for event_name, matcher in (("UserPromptSubmit", None), ("PostToolUse", ".*")):
+    for event_name, matcher in (("UserPromptSubmit", None), ("PostToolUse", ".*"), ("Stop", None)):
         existing = hooks.get(event_name, [])
         if not isinstance(existing, list):
             existing = []
@@ -110,7 +110,7 @@ def uninstall_codex(home: Path) -> None:
     data = _read_json(hooks_path)
     hooks = data.get("hooks")
     if isinstance(hooks, dict):
-        for ev in ("UserPromptSubmit", "PostToolUse"):
+        for ev in ("UserPromptSubmit", "PostToolUse", "Stop"):
             if isinstance(hooks.get(ev), list):
                 hooks[ev] = _strip_script_entries(hooks[ev], "codex_hook.py")
                 if not hooks[ev]:
@@ -171,7 +171,7 @@ def install_claude(home: Path, python_exe: str) -> Path:
     hooks = data.setdefault("hooks", {})
     cmd = _py_cmd(python_exe, "claude_hook.py")
 
-    for event_name, matcher in (("UserPromptSubmit", None), ("PostToolUse", ".*")):
+    for event_name, matcher in (("UserPromptSubmit", None), ("PostToolUse", ".*"), ("Stop", None)):
         existing = hooks.get(event_name, [])
         if not isinstance(existing, list):
             existing = []
@@ -204,7 +204,7 @@ def uninstall_claude(home: Path) -> None:
         data.pop("statusLine", None)
     hooks = data.get("hooks")
     if isinstance(hooks, dict):
-        for ev in ("UserPromptSubmit", "PostToolUse"):
+        for ev in ("UserPromptSubmit", "PostToolUse", "Stop"):
             if isinstance(hooks.get(ev), list):
                 hooks[ev] = _strip_script_entries(hooks[ev], "claude_hook.py")
                 if not hooks[ev]:

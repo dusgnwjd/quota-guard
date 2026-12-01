@@ -135,6 +135,7 @@ def handle_hook(payload: Dict[str, Any]) -> Dict[str, Any]:
                 cwd=cwd,
                 weekly_used_percent=weekly_used,
                 project_name=project_name,
+                reset_key=reset_key,
             )
 
         return {
@@ -172,6 +173,7 @@ def handle_hook(payload: Dict[str, Any]) -> Dict[str, Any]:
                 cwd=cwd,
                 weekly_used_percent=weekly_used,
                 project_name=project_name,
+                reset_key=reset_key,
             )
 
         log_event(
@@ -188,6 +190,46 @@ def handle_hook(payload: Dict[str, Any]) -> Dict[str, Any]:
                 f"리셋 예정: {reset_hm} (약 {eta_str} 후).\n"
                 f"화면의 1클릭 승인 창에서 [다음 리셋 직후({resume_hm}) 자동 재개] 또는 [지금 계속 진행]을 선택하세요."
             ),
+        }
+
+    # Stop: also catch pure-text turns (no tool calls) that cross below threshold
+    if event_name == "Stop":
+        if is_approved("codex", reset_key):
+            return {}
+
+        if os.environ.get("QUOTA_GUARD_NO_DIALOG") != "1":
+            spawn_approval_dialog(
+                tool="codex",
+                session_id=session_id,
+                remaining_percent=remaining,
+                used_percent=used,
+                resets_at=resets_at,
+                cwd=cwd,
+                weekly_used_percent=weekly_used,
+                project_name=project_name,
+            )
+            spawn_mobile_notification(
+                tool="codex",
+                session_id=session_id,
+                remaining_percent=remaining,
+                used_percent=used,
+                resets_at=resets_at,
+                cwd=cwd,
+                weekly_used_percent=weekly_used,
+                project_name=project_name,
+                reset_key=reset_key,
+            )
+
+        log_event(
+            "codex_hook.log",
+            f"Notified Codex on Stop project={project_name} session={session_id} remaining={remaining:.1f}% resets_at={resets_at}",
+        )
+        return {
+            "systemMessage": (
+                f"⏸ [{project_name}] Codex 5시간 한도 잔여 {remaining:.1f}% (사용 {used:.1f}%{weekly_str}) | "
+                f"리셋 예정: {reset_hm} (약 {eta_str} 후).\n"
+                f"승인 창 또는 모바일 Gmail 답장으로 [리셋 후 재개] / [지금 계속]을 선택하세요."
+            )
         }
 
     return {}

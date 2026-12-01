@@ -192,6 +192,11 @@ def format_duration(seconds: float) -> str:
     return f"{s}초"
 
 
+def normalize_reset_bucket(epoch: int) -> str:
+    """Round Unix epoch to nearest 5-minute bucket to absorb backend +/-1s jitter."""
+    return str(int(round(int(epoch) / 300.0)) * 300)
+
+
 def parse_iso_to_epoch(iso_str: Optional[str]) -> Optional[float]:
     if not iso_str or not isinstance(iso_str, str):
         return None
@@ -211,12 +216,18 @@ def is_approved(tool: str, reset_key: str) -> bool:
     entry = st.get("overrides", {}).get(tool)
     if not isinstance(entry, dict):
         return False
+    norm_key = (
+        normalize_reset_bucket(int(reset_key))
+        if (tool != "antigravity" and str(reset_key).isdigit() and int(reset_key) > 86400)
+        else str(reset_key)
+    )
     # Support both single-window dict and nested per-bucket dict
     if "reset_key" in entry:
-        return str(entry.get("reset_key", "")) == str(reset_key) and bool(
-            entry.get("approved", False)
-        )
-    sub = entry.get(str(reset_key))
+        stored = str(entry.get("reset_key", ""))
+        if tool != "antigravity" and stored.isdigit() and int(stored) > 86400:
+            stored = normalize_reset_bucket(int(stored))
+        return stored == norm_key and bool(entry.get("approved", False))
+    sub = entry.get(norm_key)
     return isinstance(sub, dict) and bool(sub.get("approved", False))
 
 
@@ -240,6 +251,9 @@ def approve_window(tool: str, reset_key: str, note: str = "") -> Dict[str, Any]:
         bucket_map[str(reset_key)] = record
         st["overrides"][tool] = bucket_map
     else:
+        # Normalize raw epoch strings (e.g. from approval_dialog.ps1) into 5-min bucket
+        if str(reset_key).isdigit() and int(reset_key) > 86400:
+            record["reset_key"] = normalize_reset_bucket(int(reset_key))
         st.setdefault("overrides", {})[tool] = record
     # Clear pending approvals for this tool/window
     pending = st.get("pending_approvals", {})
@@ -398,7 +412,7 @@ def _parse_codex_record(rec: Dict[str, Any], now: Optional[float] = None) -> Opt
         "used_percent": round(used_pct, 2),
         "remaining_percent": round(remaining_pct, 2),
         "resets_at": resets_at,
-        "reset_key": str(resets_at),
+        "reset_key": normalize_reset_bucket(resets_at),
         "reset_time_local": format_local_time(resets_at),
         "seconds_until_reset": seconds_until_reset,
         "is_active": is_active,
@@ -586,9 +600,13 @@ def read_agy_quota(
         }
 
     reset_part = (
-        str(five_h["reset_time"])
-        if five_h.get("reset_time")
-        else str(five_h.get("resets_at", "unknown"))
+        normalize_reset_bucket(int(five_h["resets_at"]))
+        if five_h.get("resets_at") is not None and int(five_h["resets_at"]) > 86400
+        else (
+            str(five_h["reset_time"])
+            if five_h.get("reset_time")
+            else str(five_h.get("resets_at", "unknown"))
+        )
     )
     reset_key = f"{five_h['bucket_id']}:{reset_part}"
     resets_at = five_h.get("resets_at")
@@ -741,7 +759,7 @@ def read_claude_quota(
         "used_percent": round(used_pct, 2),
         "remaining_percent": round(remaining_pct, 2),
         "resets_at": resets_at,
-        "reset_key": str(resets_at),
+        "reset_key": normalize_reset_bucket(resets_at),
         "reset_time_local": format_local_time(resets_at),
         "seconds_until_reset": seconds_until_reset,
         "is_active": is_active,
@@ -1149,7 +1167,7 @@ def spawn_approval_dialog(
 ) -> bool:
     cfg = load_config()
     cooldown = float(cfg.get("dialog_cooldown_seconds", 30))
-    reset_key = str(resets_at)
+    reset_key = normalize_reset_bucket(int(resets_at))
     if not can_spawn_dialog(tool, session_id, reset_key, cooldown):
         log_event("guard.log", f"Skipped duplicate dialog for {tool}:{session_id}")
         return False
@@ -1228,7 +1246,7 @@ def spawn_mobile_notification(
     if tool == "claude" and not notif_cfg.get("notify_claude", True):
         return False
 
-    rk = reset_key or str(int(resets_at))
+    rk = reset_key or normalize_reset_bucket(int(resets_at))
     st = load_state()
     dedup_key = f"{tool}:{session_id}:{rk}"
     if dedup_key in st.get("sent_notifications", {}):

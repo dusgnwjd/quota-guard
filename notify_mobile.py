@@ -24,7 +24,9 @@ from typing import Any, Dict, Optional
 
 from guard_core import (
     BASE_DIR,
+    NO_WINDOW,
     STATE_DIR,
+    cleanup_scheduled_task,
     find_pythonw_exe,
     format_duration,
     format_local_hm,
@@ -58,6 +60,7 @@ def _decrypt_dpapi_secret(path: Path) -> Optional[str]:
         text=True,
         encoding="utf-8",
         errors="replace",
+        creationflags=NO_WINDOW,
         timeout=15,
     )
     if proc.returncode != 0:

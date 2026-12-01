@@ -19,6 +19,7 @@ from pathlib import Path
 from guard_core import (
     AGY_QUOTA_PATH,
     BASE_DIR,
+    NO_WINDOW,
     cleanup_scheduled_task,
     find_agy_exe,
     load_state,
@@ -94,6 +95,7 @@ if ($ok) {{ Write-Output 'REFRESH_OK' }} else {{ Write-Output 'REFRESH_TIMEOUT' 
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=timeout_seconds + 10,
         )
         ok = "REFRESH_OK" in (proc.stdout or "")

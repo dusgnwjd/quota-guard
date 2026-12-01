@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if sys.platform == "win32" else 0
 CONFIG_PATH = BASE_DIR / "config.json"
 STATE_DIR = BASE_DIR / "state"
 STATE_PATH = STATE_DIR / "state.json"
@@ -843,6 +844,7 @@ Write-Output ("WAKE=" + $wakeUsed)
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=20,
         )
         if proc.returncode != 0:
@@ -935,6 +937,7 @@ Write-Output ("WAKE=" + $wakeUsed)
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=20,
         )
         if proc.returncode != 0:
@@ -1026,6 +1029,7 @@ Write-Output ("WAKE=" + $wakeUsed)
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=20,
         )
         if proc.returncode != 0:
@@ -1070,6 +1074,7 @@ def cleanup_scheduled_task(task_name: str) -> None:
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=15,
         )
     except Exception:
@@ -1104,6 +1109,7 @@ Start-ScheduledTask -TaskName $taskName
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=20,
         )
         if proc.returncode != 0:
@@ -1149,6 +1155,7 @@ $ni.Dispose()
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            creationflags=NO_WINDOW,
             timeout=15,
         )
     except Exception as exc:
@@ -1179,44 +1186,41 @@ def spawn_approval_dialog(
 
     proj = project_name.strip() or get_project_name(cwd)
     mark_dialog_state(tool, session_id, reset_key, is_open=True)
+    # Launch via pythonw.exe -> guard_core.py run-dialog so ZERO console window flashes
+    guard_script = BASE_DIR / "guard_core.py"
+    task_name = "QuotaGuard_ApprovalDialog"
     args = [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-STA",
-        "-WindowStyle",
-        "Hidden",
-        "-File",
-        f'"{dialog_script}"',
-        "-Tool",
+        "-X",
+        "utf8",
+        f'"{guard_script}"',
+        "run-dialog",
+        "--tool",
         tool,
-        "-SessionId",
+        "--session-id",
         f'"{session_id}"',
-        "-ProjectName",
+        "--project",
         f'"{proj}"',
-        "-RemainingPercent",
+        "--remaining",
         f"{remaining_percent:.1f}",
-        "-UsedPercent",
+        "--used",
         f"{used_percent:.1f}",
-        "-ResetsAt",
+        "--resets-at",
         str(int(resets_at)),
-        "-BufferSeconds",
+        "--buffer-seconds",
         str(int(cfg.get("resume_buffer_seconds", 60))),
-        "-Cwd",
+        "--cwd",
         f'"{cwd or ""}"',
-        "-PythonExe",
-        f'"{sys.executable}"',
-        "-BaseDir",
-        f'"{BASE_DIR}"',
+        "--self-task-name",
+        f'"{task_name}"',
     ]
     if weekly_used_percent is not None:
-        args.extend(["-WeeklyUsedPercent", f"{weekly_used_percent:.1f}"])
+        args.extend(["--weekly-used", f"{weekly_used_percent:.1f}"])
 
-    ok = launch_independent_task("QuotaGuard_ApprovalDialog", "powershell.exe", " ".join(args))
+    ok = launch_independent_task(task_name, find_pythonw_exe(), " ".join(args))
     if ok:
         log_event(
             "guard.log",
-            f"Launched independent approval dialog for tool={tool} project={proj} session={session_id} remaining={remaining_percent:.1f}%",
+            f"Launched windowless approval dialog for tool={tool} project={proj} session={session_id} remaining={remaining_percent:.1f}%",
         )
         return True
     mark_dialog_state(tool, session_id, reset_key, is_open=False)
@@ -1358,6 +1362,18 @@ def main() -> int:
     p_ro = sub.add_parser("reset-overrides", help="Clear overrides")
     p_ro.add_argument("--tool", choices=["codex", "antigravity", "claude"], default=None)
 
+    p_dlg = sub.add_parser("run-dialog", help="Run WPF approval dialog with zero console flash")
+    p_dlg.add_argument("--tool", required=True)
+    p_dlg.add_argument("--session-id", required=True)
+    p_dlg.add_argument("--project", default="현재 작업")
+    p_dlg.add_argument("--remaining", required=True)
+    p_dlg.add_argument("--used", required=True)
+    p_dlg.add_argument("--resets-at", required=True)
+    p_dlg.add_argument("--buffer-seconds", default="60")
+    p_dlg.add_argument("--cwd", default="")
+    p_dlg.add_argument("--weekly-used", default="")
+    p_dlg.add_argument("--self-task-name", default="")
+
     args = parser.parse_args()
     cfg = load_config()
 
@@ -1425,6 +1441,55 @@ def main() -> int:
     if args.cmd == "reset-overrides":
         clear_overrides(args.tool)
         print(json.dumps({"ok": True}))
+        return 0
+
+    if args.cmd == "run-dialog":
+        dialog_script = BASE_DIR / "approval_dialog.ps1"
+        py_exe = str(Path(sys.executable).with_name("python.exe"))
+        if not Path(py_exe).is_file():
+            py_exe = sys.executable
+        cmd = [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-STA",
+            "-File",
+            str(dialog_script),
+            "-Tool",
+            args.tool,
+            "-SessionId",
+            args.session_id,
+            "-ProjectName",
+            args.project,
+            "-RemainingPercent",
+            str(args.remaining),
+            "-UsedPercent",
+            str(args.used),
+            "-ResetsAt",
+            str(args.resets_at),
+            "-BufferSeconds",
+            str(args.buffer_seconds),
+            "-Cwd",
+            args.cwd,
+            "-PythonExe",
+            py_exe,
+            "-BaseDir",
+            str(BASE_DIR),
+        ]
+        if args.weekly_used:
+            cmd.extend(["-WeeklyUsedPercent", str(args.weekly_used)])
+        try:
+            subprocess.run(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=NO_WINDOW,
+            )
+        finally:
+            if args.self_task_name:
+                cleanup_scheduled_task(args.self_task_name)
         return 0
 
     return 1

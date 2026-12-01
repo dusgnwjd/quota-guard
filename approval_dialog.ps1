@@ -160,10 +160,12 @@ try {
         $statusText.Visibility = "Visible"
         $statusText.Text = "이번 5시간 창 예외 승인 및 작업 재개 중..."
         & $PythonExe -X utf8 $guardCore approve --tool $Tool --reset-key "$ResetsAt" --note "dialog-1click" | Out-Null
+        $pywExe = Join-Path (Split-Path -Parent $PythonExe) "pythonw.exe"
+        if (-not (Test-Path $pywExe)) { $pywExe = $PythonExe }
         if ($Tool -eq "codex") {
-            Start-Process -FilePath $PythonExe -ArgumentList @("-X", "utf8", $resumeCodex, "--session-id", $SessionId, "--cwd", $Cwd, "--mode", "continue") -WindowStyle Hidden
+            Start-Process -FilePath $pywExe -ArgumentList @("-X", "utf8", $resumeCodex, "--session-id", $SessionId, "--cwd", $Cwd, "--mode", "continue") -WindowStyle Hidden
         } elseif ($Tool -eq "claude") {
-            Start-Process -FilePath $PythonExe -ArgumentList @("-X", "utf8", $resumeClaude, "--session-id", $SessionId, "--cwd", $Cwd, "--mode", "continue") -WindowStyle Hidden
+            Start-Process -FilePath $pywExe -ArgumentList @("-X", "utf8", $resumeClaude, "--session-id", $SessionId, "--cwd", $Cwd, "--mode", "continue") -WindowStyle Hidden
         }
         $statusText.Text = "✅ 승인 완료! 작업을 재개합니다."
         Start-Sleep -Milliseconds 800

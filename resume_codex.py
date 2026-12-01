@@ -10,7 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from guard_core import find_codex_exe, load_config, load_state, log_event, save_state
+from guard_core import NO_WINDOW, find_codex_exe, load_config, load_state, log_event, save_state
 
 
 def remove_scheduled_task(task_name: str) -> None:
@@ -31,6 +31,7 @@ def remove_scheduled_task(task_name: str) -> None:
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=15,
         )
     except Exception as exc:
@@ -91,6 +92,7 @@ def run_codex_resume(
             cwd=valid_cwd,
             capture_output=True,
             text=True,
+            creationflags=NO_WINDOW,
             timeout=60,
         )
         if proc.returncode == 0:
@@ -117,6 +119,7 @@ def run_codex_resume(
             cwd=valid_cwd,
             capture_output=True,
             text=True,
+            creationflags=NO_WINDOW,
             timeout=1800,
         )
         log_event(

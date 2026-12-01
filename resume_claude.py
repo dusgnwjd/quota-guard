@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from guard_core import (
+    NO_WINDOW,
     cleanup_scheduled_task,
     find_claude_exe,
     load_config,
@@ -71,6 +72,7 @@ def run_claude_resume(
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=NO_WINDOW,
             timeout=1800,
         )
         log_event(
